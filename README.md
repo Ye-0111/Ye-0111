@@ -1,16 +1,38 @@
-## Hi there 👋
+# 郑盟烨 · Ye-0111
 
-<!--
-**Ye-0111/Ye-0111** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.
+中国科学院大学 · 人工智能专业硕士在读 · 预计 2028 年毕业
 
-Here are some ideas to get you started:
+我关注大模型推理系统，主要方向是 **AI Infra-KV Cache 管理、推理服务性能评测**。此前的经历做过视觉算法与Agent的项目/工作，接触过模型部署和推理验证，发觉自己希望向AI Infra的技术深耕，开始接触AI Infra推理框架领域的知识和项目，阅读了nano-vLLM的源码，学习了vLLM的核心机制，并在校内课题组的平台上做了基于vLLM的分层KV Cache项目，同时补充学习算子的相关技术。
 
-- 🔭 I’m currently working on ...
-- 🌱 I’m currently learning ...
-- 👯 I’m looking to collaborate on ...
-- 🤔 I’m looking for help with ...
-- 💬 Ask me about ...
-- 📫 How to reach me: ...
-- 😄 Pronouns: ...
-- ⚡ Fun fact: ...
--->
+## 推理框架项目
+
+### [基于 vLLM 的分层 KV Cache 按需调度优化](https://github.com/Ye-0111/sparse-kv-cache)
+当历史 KV 已经移出显存，下一轮请求到来时，从缓存读回来和重新计算，哪个更划算？
+
+我的项目围绕 KV 块在单卡上资源受限情境下的显存、主存和 SSD 之间的存放与回读，关注缓存策略对 **SSD 读取量、首 token 延迟（TTFT）和并发能力**的影响。我也想进一步验证：这套策略迁移到分布式场景下是否同样有效果，会有哪些新的技术挑战！
+
+#### 项目简介
+
+针对在海光 DCU 单卡运行 Qwen3-8B 长上下文高并发推理中的显存瓶颈，不改动模型架构与权重，于 vLLM 中实现 HBM–主机内存–NVMe SSD 三级分层卸载与按需块调度框架。
+
+**浅层常驻 + 深层按块共享缓存池**： 显存中完整保留对精度敏感的浅层 KV，深层KV按块解耦并统一纳入全局共享的**显存 LRU 缓存池**，超出显存缓存容量的数据块分层存储于主机内存与 SSD。单卡 32K 同时在线并发**从 7 路提升至 20 路**。
+
+**常驻显存的块级摘要索引与按需加载**： 为每个 KV 块构建常驻显存的细粒度轻量摘要目录，在推理时先做快速相关性筛选，**仅按需加载高相关块参与计算**，跳过低相关块。32K 上下文全层索引仅占140.3 MB（约全模型 KV 体积的 3.0%），跨请求纯 SSD 恢复读盘量从4.49 GB降至1.31 GB。
+
+**Prefill 尾部预热与 Decode 异步预取**： 针对Decode首步易缺页问题，在 Prefill 末尾提前预测高概率访问块并预热至显存；在 Decode 过程中结合异步预取，减少换入延迟。Decode首步显存命中率从 21.8% 提升至 68.3%（首步Decode延迟 降 23%）；8 路长文Decode稳态命中率达 99.94%，同等低显存下 TTFT 中位数从54.4 s提速至19.5 s（约 2.79 倍）。
+
+**后台异步落盘与版本号 O(1)逻辑回收**： 数据块写满即在后台异步写入下层存储，淘汰时直接逻辑覆盖，消除关键路径的同步写盘阻塞；请求结束与槽位复用通过递增版本号完成 O(1)逻辑失效，免去全盘扫描清理。
+
+## 开源贡献
+
+- [OriEra Engine · PR #55](https://github.com/OriEra-engine/engine/pull/55)（已合并）：修复 Web Demo 中多条指令只执行首条、左右方向串扰的问题，补充 13 项 Node.js 回归测试并接入 CI。
+
+## 其他项目
+
+### [Triton GEMM 算子优化](https://github.com/Ye-0111/tritonBLAS)
+
+参考 [ROCm/tritonBLAS](https://github.com/ROCm/tritonBLAS)，探索如何为 NVIDIA GPU 上不同形状的矩阵乘法筛选 Triton 配置，区分**首次选配置的开销**和**配置选定后的运行延迟**。
+
+### [Code多智能体](https://github.com/Ye-0111/CodeWeaver-MultiAgent)
+
+一个基于 [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) 二次开发的**多智能体代码协作系统**，在单智能体的基础上引入多智能体分工编排的设计。
